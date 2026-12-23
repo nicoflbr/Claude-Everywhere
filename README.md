@@ -1,9 +1,15 @@
-<h1 align="center">Claude Everywhere</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.png">
+    <img src="assets/wordmark-light.png" alt="Claude Everywhere" width="460">
+  </picture>
+</h1>
 
 <p align="center"><b>Keep playing while Claude works. Answer without leaving the game.</b><br>
 A small overlay for Windows that tells you when a Claude desktop session is done or has a question, and lets you reply right on top of your game.</p>
 
 <p align="center">
+  <a href="https://github.com/nicoflbr/claude-everywhere/releases/latest"><img src="https://img.shields.io/github/v/release/nicoflbr/claude-everywhere?label=download&color=2ea043&cacheSeconds=3600" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2011-0078D6" alt="Windows 11">
   <img src="https://img.shields.io/badge/built%20with-Rust-B7410E" alt="Built with Rust">
   <img src="https://img.shields.io/badge/status-early%20version-orange" alt="Early version">
@@ -36,19 +42,14 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 
 ## Quick start
 
-There is no ready-made download yet, so build it once:
+1. **Download** `claude-everywhere-<version>-setup.exe` from the [latest release](https://github.com/nicoflbr/claude-everywhere/releases/latest) and run it. No admin rights needed.<br>
+   Windows may show *Windows protected your PC* because the installer is not code-signed: click **More info**, then **Run anyway**.
+2. **Keep "Always run along" ticked.** The program then starts hidden with Windows and is there whenever you use the Claude app. While idle it uses practically no processor time.
+3. **Set your game to borderless or windowed mode**, start a session in the Claude app and play.
 
-1. Install [Rust](https://rustup.rs) (current stable version).
-2. Build and start:
+**Update:** run the setup of the new version, settings stay. **Uninstall:** Windows Settings, *Apps*, *Claude Everywhere*. It removes the program, its start entry and shortcuts, and asks whether to delete your settings and quick chats too. Your chats in the Claude app are never touched.
 
-   ```powershell
-   git clone https://github.com/nicoflbr/claude-everywhere.git
-   cd claude-everywhere
-   cargo build --release
-   .\target\release\claude-everywhere.exe
-   ```
-
-3. Set your game to **borderless** or **windowed** mode, start a session in the Claude app and play.
+Every release also has a portable zip without installer.
 
 On a normal start the quick question window opens; its options (*Optionen*) hold hotkeys, opacity, model, font size, sound, start with Windows and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
 
@@ -122,12 +123,16 @@ The hotkey shows whatever is open in the Claude app; pick the right chat in its 
 - No telemetry, no server of its own, no account.
 - Status and messages of your sessions are read on your PC and only shown there. Answers go into the Claude app.
 - Quick questions go to Anthropic through your own Claude Code sign-in, together with the title of the fullscreen window and, if you attached one, a screenshot of the whole monitor. Claude can search and read the web there, but has no access to files or commands.
-- Settings and quick chats are plain JSON files in `Documents\Claude-Everywhere`. Delete the folder to remove them.
+- Settings and quick chats are plain JSON files in `Documents\Claude-Everywhere`. Claude Code keeps its own copy of the quick chats; the uninstaller offers to delete both.
 
 ## Development
 
+Needs [Rust](https://rustup.rs) (current stable version); the installer also needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
 ```powershell
 cargo test
+cargo build --release
+powershell -ExecutionPolicy Bypass -File installer\build.ps1   # installer, zip and checksums in target\dist
 ```
 
 | File | Content |
@@ -139,6 +144,8 @@ cargo test
 | `src/ui.rs`, `src/markdown.rs` | Cards and quick question window (egui) |
 | `src/claude.rs` | Quick questions through the Claude Code CLI |
 | `src/store.rs` | Settings and saved chats |
+| `installer/` | Setup, uninstaller and release files |
+| `assets/logo.py` | Draws the logo: a speech bubble with two carets as eyes, like the hotkey `Alt` + `^`. Amber asks, mint is done |
 
 For tests, `OVERLAY_DATA_DIR` and `OVERLAY_CLAUDE_DIR` replace the data folder and `~/.claude`.
 
@@ -150,4 +157,4 @@ Unofficial project, not affiliated with or endorsed by Anthropic. Claude is a tr
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Licenses of the included Rust crates and fonts: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

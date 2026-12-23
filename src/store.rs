@@ -11,6 +11,24 @@ pub fn data_dir() -> PathBuf {
     home.join("Documents").join("Claude-Everywhere")
 }
 
+/// Removes settings and quick chats, also the copies Claude Code keeps of these chats.
+/// Files of others in the folder stay.
+pub fn remove_data() {
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
+    remove_data_in(&data_dir(), &home.join(".claude").join("projects"));
+}
+
+fn remove_data_in(dir: &Path, projects: &Path) {
+    // Claude Code names the folder after the working directory, with "-" for everything but letters and digits.
+    let work = dir.join("work").display().to_string();
+    let name: String = work.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let _ = std::fs::remove_dir_all(projects.join(name));
+    let _ = std::fs::remove_file(dir.join("config.json"));
+    let _ = std::fs::remove_dir_all(dir.join("chats"));
+    let _ = std::fs::remove_dir_all(dir.join("work"));
+    let _ = std::fs::remove_dir(dir);
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -132,5 +150,30 @@ fn write_json<T: Serialize>(path: &Path, value: &T) {
         && std::fs::write(&tmp, json).is_ok()
     {
         let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remove_data_leaves_other_files() {
+        let base = std::env::temp_dir().join(format!("claude-everywhere-test-{}", std::process::id()));
+        let (dir, projects) = (base.join("Data"), base.join("projects"));
+        let name: String = dir.join("work").display().to_string().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        for d in [dir.join("chats"), dir.join("work"), projects.join(name), projects.join("other")] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(dir.join("config.json"), "{}").unwrap();
+        std::fs::write(dir.join("mine.txt"), "x").unwrap();
+        remove_data_in(&dir, &projects);
+        let left = |d: &Path| std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>();
+        assert_eq!(left(&dir), ["mine.txt"]);
+        assert_eq!(left(&projects), ["other"]);
+        std::fs::remove_file(dir.join("mine.txt")).unwrap();
+        remove_data_in(&dir, &projects);
+        assert!(!dir.exists());
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

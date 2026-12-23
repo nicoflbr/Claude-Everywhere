@@ -108,10 +108,21 @@ impl App {
 }
 
 fn main() -> eframe::Result {
+    // Used by the installer.
+    let has = |flag: &str| std::env::args().skip(1).any(|a| a == flag);
+    if has("--quit") {
+        win::quit_running();
+        return Ok(());
+    }
+    if has("--remove-data") {
+        win::quit_running();
+        store::remove_data();
+        return Ok(());
+    }
     let Some(open_event) = win::claim_single_instance() else { return Ok(()) };
     let open_event = open_event.0 as isize;
     chat_window::repair();
-    let background = std::env::args().any(|a| a == "--background");
+    let background = has("--background");
 
     let cfg = store::Config::load();
     let mut viewport = egui::ViewportBuilder::default()

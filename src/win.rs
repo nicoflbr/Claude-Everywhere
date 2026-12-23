@@ -416,6 +416,43 @@ pub fn date_time() -> String {
     format!("{:04}-{:02}-{:02} {:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute)
 }
 
+/// Asks a running instance to quit, so that it gives a borrowed Claude window back first.
+/// If it does not react, it is ended and the window is repaired from here.
+pub fn quit_running() {
+    unsafe extern "system" fn visit(hwnd: HWND, out: LPARAM) -> windows::core::BOOL {
+        let out = unsafe { &mut *(out.0 as *mut Vec<(HWND, u32)>) };
+        let mut title = [0u16; 32];
+        let n = unsafe { GetWindowTextW(hwnd, &mut title) } as usize;
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        if String::from_utf16_lossy(&title[..n]) == "Claude Everywhere" {
+            out.push((hwnd, pid));
+        }
+        true.into()
+    }
+    let mut found: Vec<(HWND, u32)> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM(&mut found as *mut _ as isize));
+        for (hwnd, pid) in found {
+            let access = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE | PROCESS_TERMINATE;
+            let Ok(process) = OpenProcess(access, false, pid) else { continue };
+            let mut path = [0u16; 1024];
+            let mut len = path.len() as u32;
+            let named = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut len).is_ok();
+            // Other programs can have the same title, an Explorer window for example.
+            if named && String::from_utf16_lossy(&path[..len as usize]).to_lowercase().ends_with("\\claude-everywhere.exe") {
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                if WaitForSingleObject(process, 5000) != WAIT_OBJECT_0 {
+                    let _ = TerminateProcess(process, 1);
+                    WaitForSingleObject(process, 2000);
+                }
+            }
+            let _ = CloseHandle(process);
+        }
+    }
+    chat_window::repair();
+}
+
 const RUN_KEY: windows::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const RUN_NAME: windows::core::PCWSTR = w!("ClaudeEverywhere");
 

@@ -7,10 +7,14 @@ use crate::{App, Mode, chat_window, claude, win};
 use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Key, Layout, Modifiers, RichText, Sense, vec2};
 use std::sync::Arc;
 
-const ACCENT: Color32 = Color32::from_rgb(217, 119, 87);
-const TEXT: Color32 = Color32::from_rgb(240, 238, 230);
-const MUTED: Color32 = Color32::from_rgb(165, 160, 150);
-const WARN: Color32 = Color32::from_rgb(240, 180, 90);
+// The same colours as in assets/logo.py: amber asks, mint is done.
+const ACCENT: Color32 = Color32::from_rgb(74, 222, 156);
+const TEXT: Color32 = Color32::from_rgb(242, 244, 248);
+const MUTED: Color32 = Color32::from_rgb(143, 155, 179);
+const WARN: Color32 = Color32::from_rgb(255, 181, 71);
+const NIGHT: Color32 = Color32::from_rgb(15, 20, 32);
+const PANEL: Color32 = Color32::from_rgb(24, 31, 47);
+const BUTTON: Color32 = Color32::from_rgb(52, 63, 88);
 const MODELS: [(&str, &str); 3] = [("haiku", "Haiku (am schnellsten)"), ("sonnet", "Sonnet (Standard)"), ("opus", "Opus (am gründlichsten)")];
 
 pub fn setup(ctx: &egui::Context) {
@@ -31,8 +35,10 @@ pub fn setup(ctx: &egui::Context) {
     ctx.all_styles_mut(|s| {
         s.visuals.override_text_color = Some(TEXT);
         s.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.5);
-        s.visuals.extreme_bg_color = Color32::from_rgb(38, 37, 34);
-        s.visuals.window_fill = Color32::from_rgb(38, 37, 34);
+        s.visuals.extreme_bg_color = PANEL;
+        s.visuals.window_fill = PANEL;
+        s.visuals.widgets.inactive.weak_bg_fill = BUTTON;
+        s.visuals.widgets.hovered.weak_bg_fill = BUTTON.gamma_multiply(1.4);
         s.spacing.item_spacing = vec2(8.0, 6.0);
     });
 }
@@ -159,8 +165,7 @@ impl Overlay {
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.style_mut().interaction.selectable_labels = false;
-                let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                ui.painter().circle_filled(dot.center(), 4.5, if busy { WARN } else { ACCENT });
+                face(ui, 20.0, if busy { WARN } else { ACCENT });
                 ui.label(RichText::new("Schnellfrage").family(markdown::bold_family()).size(15.0));
                 if let Some(game) = game {
                     ui.add(egui::Label::new(RichText::new(game).color(MUTED).size(12.0)).truncate())
@@ -292,7 +297,7 @@ impl Overlay {
                         claude::stop(&self.app);
                     }
                 } else {
-                    let button = egui::Button::new(RichText::new("Senden").color(Color32::WHITE)).fill(ACCENT);
+                    let button = egui::Button::new(RichText::new("Senden").color(NIGHT)).fill(ACCENT);
                     if ui.add(button).clicked() || enter {
                         self.send();
                         response.request_focus();
@@ -383,15 +388,14 @@ impl Overlay {
             _ => (WARN, "Claude hat eine Frage"),
         };
         egui::Frame::new()
-            .fill(Color32::from_rgba_unmultiplied(26, 25, 23, 225))
+            .fill(Color32::from_rgba_unmultiplied(15, 20, 32, 232))
             .corner_radius(10.0)
             .stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.7)))
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                    ui.painter().circle_filled(dot.center(), 4.5, color);
+                    face(ui, 20.0, color);
                     ui.label(RichText::new(state).family(markdown::bold_family()).size(14.0).color(color));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(RichText::new(hotkey).color(MUTED).size(12.0));
@@ -531,7 +535,7 @@ impl eframe::App for Overlay {
         }
         let alpha = if mode == Mode::Reading { opacity * 0.8 } else { opacity };
         let frame = egui::Frame::new()
-            .fill(Color32::from_rgba_unmultiplied(26, 25, 23, (alpha * 255.0) as u8))
+            .fill(Color32::from_rgba_unmultiplied(15, 20, 32, (alpha * 255.0) as u8))
             .corner_radius(CornerRadius::same(12))
             .stroke(egui::Stroke::new(1.0, ACCENT.gamma_multiply(0.45)))
             .inner_margin(12.0);
@@ -556,6 +560,20 @@ fn place_top_right(ctx: &egui::Context, app: &App) {
     {
         let x = monitor.x - s.cfg.size[0] - 24.0;
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, 60.0)));
+    }
+}
+
+/// The logo: a speech bubble with two carets as eyes, in the colour of the state.
+fn face(ui: &mut egui::Ui, width: f32, color: Color32) {
+    let f = width / 44.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 42.0 * f), Sense::hover());
+    let p = |x: f32, y: f32| rect.min + vec2(x, y) * f;
+    let paint = ui.painter();
+    paint.rect_filled(egui::Rect::from_min_max(p(0.0, 0.0), p(44.0, 32.0)), 11.0 * f, color);
+    paint.add(egui::Shape::convex_polygon(vec![p(9.0, 28.0), p(23.0, 30.0), p(9.0, 42.0)], color, egui::Stroke::NONE));
+    for x in [13.5, 30.5] {
+        let eye = vec![p(x - 5.5, 20.5), p(x, 12.5), p(x + 5.5, 20.5)];
+        paint.add(egui::Shape::line(eye, egui::Stroke::new(5.0 * f, NIGHT)));
     }
 }
 
