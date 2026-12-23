@@ -27,7 +27,7 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 
 <p align="center"><img src="docs/images/cards.png" alt="Two cards: Claude has a question, with a line to type the answer, and Claude is done" width="532"></p>
 
-<p align="center"><sub>Cards as they appear at the top of the screen, with demo data. The interface is in German.</sub></p>
+<p align="center"><sub>Cards as they appear at the top of the screen, with demo data.</sub></p>
 
 > [!NOTE]
 > Early version. It was tested with the real Claude app on top of a borderless fullscreen test window, not yet in actual games.
@@ -51,7 +51,7 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 
 Every release also has a portable zip without installer.
 
-On a normal start the quick question window opens; its options (*Optionen*) hold hotkeys, opacity, model, font size, sound, start with Windows and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
+On a normal start the quick question window opens; its *Options* hold hotkeys, opacity, model, font size, sound, start with Windows and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
 
 **Requirements**
 

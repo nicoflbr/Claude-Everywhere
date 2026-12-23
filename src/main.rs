@@ -148,7 +148,7 @@ fn main() -> eframe::Result {
         eframe::NativeOptions { viewport, ..Default::default() },
         Box::new(move |cc| {
             let RawWindowHandle::Win32(handle) = cc.window_handle()?.as_raw() else {
-                return Err("kein Windows-Fenster".into());
+                return Err("no Windows window".into());
             };
             shared.hwnd.store(handle.hwnd.get(), Ordering::Relaxed);
             win::remove_border(&shared);

@@ -148,7 +148,7 @@ fn show(app: &App, with_focus: bool) {
         }
     }
     let Some(chat) = chat else {
-        app.state.lock().unwrap().notice = Some("Kein Fenster der Claude-App gefunden.".into());
+        app.state.lock().unwrap().notice = Some("No window of the Claude app found.".into());
         return app.repaint();
     };
     let (saved, opacity) = {
@@ -164,7 +164,7 @@ fn show(app: &App, with_focus: bool) {
             if with_focus { focus(chat) } else { back_to_game(app) }
         }
         Err(e) => {
-            app.state.lock().unwrap().notice = Some(format!("Claude-Fenster lässt sich nicht einblenden: {e}"));
+            app.state.lock().unwrap().notice = Some(format!("The Claude window cannot be shown: {e}"));
             app.repaint();
         }
     }
@@ -178,7 +178,7 @@ pub fn with_window<T>(app: &App, work: impl FnOnce(HWND) -> Result<T, String>) -
     }
     let last = handle(app.last_chat.load(Ordering::Relaxed));
     let all = find_all();
-    let hwnd = all.iter().find(|h| **h == last).or(all.first()).copied().ok_or("Die Claude-App ist nicht offen.")?;
+    let hwnd = all.iter().find(|h| **h == last).or(all.first()).copied().ok_or("The Claude app is not open.")?;
     let mut r = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut r) }.map_err(|e| e.to_string())?;
     let place = Some([r.left, r.top, r.right - r.left, r.bottom - r.top]).filter(on_screen).unwrap_or([0, 0, 1000, 800]);

@@ -141,14 +141,14 @@ pub fn send(app: &Arc<App>, notice: Notice, answer: Answer) {
 
 fn deliver(app: &App, notice: &Notice, answer: &Answer) -> Result<()> {
     if !notice.can_answer() {
-        return Err("Dieser Chat geht nur direkt im Fenster.".into());
+        return Err("This chat can only be answered in its own window.".into());
     }
     if !still_waiting(notice) {
-        return Err("Der Chat wartet nicht mehr auf diese Antwort.".into());
+        return Err("The chat is no longer waiting for this answer.".into());
     }
     chat_window::with_window(app, |hwnd| {
         win::focus(hwnd);
-        let reader = Reader::new(hwnd).map_err(|e| format!("Claude-App nicht lesbar: {e}"))?;
+        let reader = Reader::new(hwnd).map_err(|e| format!("The Claude app cannot be read: {e}"))?;
         open_chat(&reader, notice)?;
         match (&notice.ask, answer) {
             (Ask::Question(_), Answer::Choice(index, label)) => choose(&reader, *index, label)?,
@@ -174,7 +174,7 @@ fn deliver(app: &App, notice: &Notice, answer: &Answer) -> Result<()> {
         {
             return Ok(());
         }
-        Err("Nicht bestätigt, bitte im Chat nachsehen.".into())
+        Err("Not confirmed, please check the chat.".into())
     })
 }
 
@@ -196,7 +196,7 @@ fn arrived(n: &Notice, time: Duration) -> bool {
 
 fn open_chat(reader: &Reader, n: &Notice) -> Result<()> {
     let ready = |items: &[Item]| items.iter().any(|i| i.kind == UIA_DocumentControlTypeId && !i.value.is_empty()).then_some(());
-    reader.wait(Duration::from_secs(3), ready).ok_or("Claude-App nicht lesbar.")?;
+    reader.wait(Duration::from_secs(3), ready).ok_or("The Claude app cannot be read.")?;
     if shows_chat(&reader.items(), &n.host) {
         return Ok(());
     }
@@ -205,13 +205,13 @@ fn open_chat(reader: &Reader, n: &Notice) -> Result<()> {
             let mut rows = items.iter().filter(|i| i.kind == UIA_HyperlinkControlTypeId && is_row_of(&i.name, &n.title));
             rows.next().map(|i| i.element.clone())
         })
-        .ok_or("Chat nicht in der Seitenleiste gefunden, bitte dort öffnen.")?;
+        .ok_or("Chat not found in the sidebar, please open it there.")?;
     unsafe { row.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId).and_then(|p| p.Invoke()) }
-        .map_err(|e| format!("Chat lässt sich nicht öffnen: {e}"))?;
+        .map_err(|e| format!("The chat cannot be opened: {e}"))?;
     // Two chats can have the same title, the id decides.
     reader
         .wait(Duration::from_secs(5), |items| shows_chat(items, &n.host).then_some(()))
-        .ok_or("Der richtige Chat ließ sich nicht öffnen.".into())
+        .ok_or("The right chat could not be opened.".into())
 }
 
 fn choose(reader: &Reader, index: usize, label: &str) -> Result<()> {
@@ -220,21 +220,21 @@ fn choose(reader: &Reader, index: usize, label: &str) -> Result<()> {
             let mut rows = items.iter().filter(|i| i.kind == UIA_ButtonControlTypeId && i.class.contains("question-row"));
             rows.nth(index).filter(|i| is_row_of(&i.name, label)).map(|i| i.element.clone())
         })
-        .ok_or("Antwort im Chat nicht gefunden.")?;
+        .ok_or("Answer not found in the chat.")?;
     unsafe { row.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).and_then(|p| p.Toggle()) }
-        .map_err(|e| format!("Antwort lässt sich nicht wählen: {e}"))
+        .map_err(|e| format!("The answer cannot be picked: {e}"))
 }
 
 fn write(reader: &Reader, hwnd: HWND, n: &Notice, text: &str, is_field: impl Fn(&Item) -> bool) -> Result<()> {
     let (field, before) = reader
         .wait(Duration::from_secs(4), |items| items.iter().find(|i| is_field(i)).map(|i| (i.element.clone(), i.value.clone())))
-        .ok_or("Eingabefeld im Chat nicht gefunden.")?;
+        .ok_or("Input field of the chat not found.")?;
     if !before.trim().is_empty() {
-        return Err("Im Chat steht schon ein Entwurf, bitte dort absenden.".into());
+        return Err("The chat already holds a draft, please send it there.".into());
     }
     let focused = || unsafe { GetForegroundWindow() == hwnd && field.CurrentHasKeyboardFocus().is_ok_and(|f| f.as_bool()) };
     unsafe { field.SetFocus() }.map_err(|e| e.to_string())?;
-    until(Duration::from_secs(1), focused).ok_or("Eingabefeld im Chat bekam keinen Fokus.")?;
+    until(Duration::from_secs(1), focused).ok_or("The input field of the chat got no focus.")?;
     let value = || unsafe {
         let p = field.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)?;
         windows::core::Result::Ok(String::from_utf16_lossy(&p.CurrentValue()?))
@@ -243,7 +243,7 @@ fn write(reader: &Reader, hwnd: HWND, n: &Notice, text: &str, is_field: impl Fn(
     type_text(&format!("{text} "));
     let complete = until(Duration::from_secs(2), || value().is_ok_and(|v| same_text(&v, text)));
     if complete.is_none() || !focused() || !still_waiting(n) {
-        return Err("Text kam nicht vollständig an, nicht abgesendet.".into());
+        return Err("The text did not arrive completely, nothing was sent.".into());
     }
     press(VK_RETURN);
     Ok(())
@@ -291,9 +291,9 @@ mod tests {
 
     #[test]
     fn rows_match_whole_titles() {
-        assert!(is_row_of("Mein Projekt", "Mein Projekt"));
-        assert!(is_row_of("Mein Projekt Awaiting input", "Mein Projekt"));
-        assert!(!is_row_of("Mein Projektplan", "Mein Projekt"));
+        assert!(is_row_of("My project", "My project"));
+        assert!(is_row_of("My project Awaiting input", "My project"));
+        assert!(!is_row_of("My projects", "My project"));
     }
 
     #[test]
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn spaces_do_not_matter() {
-        assert!(same_text("ja,\u{a0}mach das \n", "ja, mach das"));
-        assert!(!same_text("ja, mach", "ja, mach das"));
+        assert!(same_text("yes,\u{a0}do it \n", "yes, do it"));
+        assert!(!same_text("yes, do", "yes, do it"));
     }
 }

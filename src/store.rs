@@ -58,7 +58,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             hotkey: "Alt+^".into(),
-            quick_hotkey: "Strg+Alt+^".into(),
+            quick_hotkey: "Ctrl+Alt+^".into(),
             chat_opacity: 0.75,
             notify_sound: true,
             chat_rect: None,
@@ -75,7 +75,12 @@ impl Default for Config {
 
 impl Config {
     pub fn load() -> Self {
-        read_json(&data_dir().join("config.json")).unwrap_or_default()
+        let mut cfg: Self = read_json(&data_dir().join("config.json")).unwrap_or_default();
+        // Versions before 0.3 wrote German key names.
+        for key in [&mut cfg.hotkey, &mut cfg.quick_hotkey] {
+            *key = key.replace("Strg", "Ctrl").replace("Umschalt", "Shift");
+        }
+        cfg
     }
 
     pub fn save(&self) {

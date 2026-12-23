@@ -15,11 +15,11 @@ const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 /// The CLI needs a few hundred MB, so it is closed when nobody is chatting.
 const IDLE: Duration = Duration::from_secs(300);
 
-const SYSTEM_PROMPT: &str = "Du bist Claude und antwortest in einem kleinen Overlay, das über einem laufenden Spiel oder Programm liegt. \
-Der Nutzer liest nebenbei: Beginne mit der Antwort, bleib bei wenigen kurzen Sätzen oder einer kurzen Liste, außer er will mehr. \
-Antworte in der Sprache der Frage. Nutze nur einfaches Markdown (fett, Listen, Code), keine Tabellen und keine Gedankenstriche. \
-Bei Fragen zu Spielen, Patches, Builds oder anderem, das sich ändert, suche im Web, statt zu raten. Wenn du etwas nicht sicher weißt, sag es. \
-Der Kontextblock am Anfang einer Nachricht kommt vom Overlay, nicht vom Nutzer; erwähne ihn nicht.";
+const SYSTEM_PROMPT: &str = "You are Claude, answering in a small overlay on top of a running game or program. \
+The user reads on the side: start with the answer and keep to a few short sentences or a short list, unless they want more. \
+Answer in the language of the question. Use only simple Markdown (bold, lists, code), no tables and no em or en dashes. \
+For questions about games, patches, builds or anything else that changes, search the web instead of guessing. If you are not sure about something, say so. \
+The context block at the start of a message comes from the overlay, not from the user; do not mention it.";
 
 struct Process {
     child: Child,
@@ -72,7 +72,7 @@ pub fn parse(line: &str) -> Option<Event> {
             let failed = v["is_error"] == true || v["subtype"].as_str().is_some_and(|s| s != "success");
             Some(Event::Done(failed.then(|| {
                 let first = v["errors"][0].as_str();
-                v["result"].as_str().or(first).unwrap_or("Unbekannter Fehler der Claude CLI").to_string()
+                v["result"].as_str().or(first).unwrap_or("Unknown error of the Claude CLI").to_string()
             })))
         }
         _ => None,
@@ -91,7 +91,7 @@ fn find_cli(configured: &str) -> PathBuf {
 fn friendly(error: &str) -> String {
     let e = error.to_lowercase();
     if e.contains("/login") || e.contains("authentication") || e.contains("oauth") || e.contains("api key") {
-        format!("Claude ist nicht angemeldet. Im Terminal `claude auth login` ausführen.\n{error}")
+        format!("Claude is not signed in. Run `claude auth login` in a terminal.\n{error}")
     } else {
         error.to_string()
     }
@@ -115,7 +115,7 @@ pub fn send(app: &Arc<App>, text: String, context: String, jpeg: Option<Vec<u8>>
         s.chat.save();
         s.busy = true;
         s.answering = false;
-        s.status = "denkt nach".into();
+        s.status = "is thinking".into();
     }
     let mut content = Vec::new();
     if let Some(j) = jpeg {
@@ -123,7 +123,7 @@ pub fn send(app: &Arc<App>, text: String, context: String, jpeg: Option<Vec<u8>>
         let data = base64::engine::general_purpose::STANDARD.encode(j);
         content.push(json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}}));
     }
-    content.push(json!({"type": "text", "text": format!("<kontext>{context}</kontext>\n{text}")}));
+    content.push(json!({"type": "text", "text": format!("<context>{context}</context>\n{text}")}));
     let line = json!({"type": "user", "message": {"role": "user", "content": content}}).to_string();
     let app = app.clone();
     std::thread::spawn(move || write(&app, line));
@@ -150,7 +150,7 @@ pub fn stop(app: &Arc<App>) {
     if s.busy {
         s.busy = false;
         s.unanswered = None;
-        s.chat.messages.push(Message { role: Role::Note, text: "Abgebrochen".into(), screenshot: false });
+        s.chat.messages.push(Message { role: Role::Note, text: "Stopped".into(), screenshot: false });
         s.chat.save();
     }
 }
@@ -216,7 +216,7 @@ fn ensure(app: &Arc<App>, inner: &mut Inner) -> Result<(), String> {
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
         .spawn()
-        .map_err(|e| format!("Claude Code CLI nicht startbar ({e}). Pfad in config.json unter claude_path eintragen."))?;
+        .map_err(|e| format!("The Claude Code CLI cannot be started ({e}). Enter its path as claude_path in config.json."))?;
 
     let stdin = child.stdin.take().expect("piped");
     let stdout = child.stdout.take().expect("piped");
@@ -250,7 +250,7 @@ fn ensure(app: &Arc<App>, inner: &mut Inner) -> Result<(), String> {
         }
         if app.state.lock().unwrap().busy {
             let e = errors.trim();
-            finish(&app, Some(if e.is_empty() { "Die Claude CLI wurde unerwartet beendet.".into() } else { e.into() }));
+            finish(&app, Some(if e.is_empty() { "The Claude CLI ended unexpectedly.".into() } else { e.into() }));
         }
     });
     Ok(())
@@ -262,9 +262,9 @@ fn handle(app: &Arc<App>, event: Event) {
         Event::Session(id) => app.state.lock().unwrap().new_session = Some(id),
         Event::Tool(name) => {
             app.state.lock().unwrap().status = match name.as_str() {
-                "WebSearch" => "sucht im Web".into(),
-                "WebFetch" => "liest eine Webseite".into(),
-                _ => "arbeitet".into(),
+                "WebSearch" => "is searching the web".into(),
+                "WebFetch" => "is reading a web page".into(),
+                _ => "is working".into(),
             }
         }
         Event::TextStart => {
@@ -276,7 +276,7 @@ fn handle(app: &Arc<App>, event: Event) {
                 } else if let Some(m) = s.chat.messages.last_mut() {
                     m.text.push_str("\n\n");
                 }
-                s.status = "schreibt".into();
+                s.status = "is writing".into();
             }
         }
         Event::Text(t) => {
@@ -303,7 +303,7 @@ fn finish(app: &Arc<App>, error: Option<String>) {
     {
         s.chat.messages.push(Message {
             role: Role::Note,
-            text: "Der alte Verlauf ist bei Claude nicht mehr vorhanden, es geht ohne ihn weiter.".into(),
+            text: "Claude no longer has the earlier conversation, so this continues without it.".into(),
             screenshot: false,
         });
         drop(s);
@@ -344,7 +344,7 @@ mod tests {
             Some(Event::Tool("WebSearch".into()))
         );
         assert_eq!(parse(r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"x"}}}"#), None);
-        assert_eq!(parse("kein json"), None);
+        assert_eq!(parse("no json"), None);
     }
 
     #[test]

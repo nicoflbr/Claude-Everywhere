@@ -15,7 +15,7 @@ const WARN: Color32 = Color32::from_rgb(255, 181, 71);
 const NIGHT: Color32 = Color32::from_rgb(15, 20, 32);
 const PANEL: Color32 = Color32::from_rgb(24, 31, 47);
 const BUTTON: Color32 = Color32::from_rgb(52, 63, 88);
-const MODELS: [(&str, &str); 3] = [("haiku", "Haiku (am schnellsten)"), ("sonnet", "Sonnet (Standard)"), ("opus", "Opus (am gründlichsten)")];
+const MODELS: [(&str, &str); 3] = [("haiku", "Haiku (fastest)"), ("sonnet", "Sonnet (default)"), ("opus", "Opus (most thorough)")];
 
 pub fn setup(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
@@ -86,16 +86,16 @@ impl Overlay {
             if s.busy || (text.is_empty() && s.shot.is_none()) {
                 return;
             }
-            let mut context = format!("Zeit: {}", win::date_time());
+            let mut context = format!("Time: {}", win::date_time());
             if let Some(game) = &s.game {
                 // The title comes from another program, so it must not be able to close the block.
-                context += &format!("; Vordergrund: {}", game.replace(['<', '>'], " "));
+                context += &format!("; foreground: {}", game.replace(['<', '>'], " "));
             }
             (s.shot.take(), context)
         };
         self.input.clear();
         self.preview = None;
-        let text = if text.is_empty() { "Was siehst du auf dem Screenshot, und was hilft mir hier weiter?".into() } else { text };
+        let text = if text.is_empty() { "What do you see in the screenshot, and what would help me here?".into() } else { text };
         claude::send(&self.app, text, context, shot.map(|s| s.jpeg));
     }
 
@@ -154,22 +154,22 @@ impl Overlay {
             (s.game.clone(), s.busy)
         };
         ui.allocate_ui_with_layout(vec2(ui.available_width(), height), Layout::right_to_left(Align::Center), |ui| {
-            if cross(ui).on_hover_text("Schließen").clicked() {
+            if cross(ui).on_hover_text("Close").clicked() {
                 self.leave(ui.ctx(), Mode::Hidden);
             }
-            if ui.selectable_label(self.settings, "Optionen").clicked() {
+            if ui.selectable_label(self.settings, "Options").clicked() {
                 self.settings = !self.settings;
             }
-            if ui.button("Neuer Chat").clicked() {
+            if ui.button("New chat").clicked() {
                 self.new_chat();
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.style_mut().interaction.selectable_labels = false;
                 face(ui, 20.0, if busy { WARN } else { ACCENT });
-                ui.label(RichText::new("Schnellfrage").family(markdown::bold_family()).size(15.0));
+                ui.label(RichText::new("Quick question").family(markdown::bold_family()).size(15.0));
                 if let Some(game) = game {
                     ui.add(egui::Label::new(RichText::new(game).color(MUTED).size(12.0)).truncate())
-                        .on_hover_text("Diesen Fenstertitel bekommt Claude als Kontext");
+                        .on_hover_text("Claude gets this window title as context");
                 }
             });
         });
@@ -180,7 +180,7 @@ impl Overlay {
         let mut save = false;
         let mut restart = false;
         ui.horizontal(|ui| {
-            ui.label("Modell");
+            ui.label("Model");
             let label = MODELS.iter().find(|m| m.0 == s.cfg.model).map_or(s.cfg.model.clone(), |m| m.1.into());
             egui::ComboBox::from_id_salt("model").selected_text(label).width(190.0).show_ui(ui, |ui| {
                 for (id, name) in MODELS {
@@ -193,9 +193,9 @@ impl Overlay {
         });
         let mut apply = false;
         ui.horizontal(|ui| {
-            ui.label("Tasten: Chat");
+            ui.label("Hotkeys: chat");
             ui.add(egui::TextEdit::singleline(&mut self.hotkey_edit).desired_width(85.0));
-            ui.label("Schnellfrage");
+            ui.label("Quick question");
             ui.add(egui::TextEdit::singleline(&mut self.quick_edit).desired_width(85.0));
             apply = ui.button("OK").clicked();
         });
@@ -206,11 +206,11 @@ impl Overlay {
         }
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = 65.0;
-            ui.label("Deckkraft Chat");
+            ui.label("Opacity: chat");
             save |= ui.add(egui::Slider::new(&mut s.cfg.chat_opacity, 0.25..=1.0).show_value(false)).drag_stopped();
-            ui.label("hier");
+            ui.label("here");
             save |= ui.add(egui::Slider::new(&mut s.cfg.opacity, 0.3..=1.0).show_value(false)).drag_stopped();
-            ui.label("Schrift");
+            ui.label("Font size");
             save |= ui.add(egui::Slider::new(&mut s.cfg.font_size, 12.0..=24.0).step_by(1.0).show_value(false)).drag_stopped();
         });
         let busy = s.busy;
@@ -230,18 +230,18 @@ impl Overlay {
             }
         }
         ui.horizontal(|ui| {
-            if ui.checkbox(&mut self.autostart, "Mit Windows starten").changed() {
+            if ui.checkbox(&mut self.autostart, "Start with Windows").changed() {
                 win::set_autostart(self.autostart);
                 self.autostart = win::autostart();
             }
             let mut sound = self.app.state.lock().unwrap().cfg.notify_sound;
-            if ui.checkbox(&mut sound, "Ton").on_hover_text("Ton, wenn Claude fertig ist oder fragt").changed() {
+            if ui.checkbox(&mut sound, "Sound").on_hover_text("Sound when Claude is done or asks something").changed() {
                 let mut s = self.app.state.lock().unwrap();
                 s.cfg.notify_sound = sound;
                 s.cfg.save();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Programm beenden").clicked() {
+                if ui.button("Quit").clicked() {
                     self.remember_window(ui.ctx());
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -266,7 +266,7 @@ impl Overlay {
             let mut remove = false;
             ui.horizontal(|ui| {
                 ui.add(egui::Image::new(t).max_height(64.0).corner_radius(4.0));
-                remove = ui.button("Entfernen").clicked();
+                remove = ui.button("Remove").clicked();
             });
             if remove {
                 self.app.state.lock().unwrap().shot = None;
@@ -277,7 +277,7 @@ impl Overlay {
         let enter = !self.settings_focused(ui) && ui.input_mut(|i| !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::Enter));
         let edit = egui::TextEdit::multiline(&mut self.input)
             .id_salt("question")
-            .hint_text("Frag Claude ...")
+            .hint_text("Ask Claude ...")
             .font(egui::FontId::proportional(size))
             .desired_rows(2)
             .desired_width(f32::INFINITY)
@@ -287,17 +287,17 @@ impl Overlay {
             response.request_focus();
         }
         ui.horizontal(|ui| {
-            if ui.button("Screenshot").on_hover_text("Bild des Spiels an die Frage hängen").clicked() {
+            if ui.button("Screenshot").on_hover_text("Attach a picture of the game to the question").clicked() {
                 self.take_screenshot();
             }
-            ui.label(RichText::new("Esc: zurück ins Spiel").color(MUTED).size(12.0));
+            ui.label(RichText::new("Esc: back to the game").color(MUTED).size(12.0));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if busy {
-                    if ui.button("Stopp").clicked() {
+                    if ui.button("Stop").clicked() {
                         claude::stop(&self.app);
                     }
                 } else {
-                    let button = egui::Button::new(RichText::new("Senden").color(NIGHT)).fill(ACCENT);
+                    let button = egui::Button::new(RichText::new("Send").color(NIGHT)).fill(ACCENT);
                     if ui.add(button).clicked() || enter {
                         self.send();
                         response.request_focus();
@@ -339,13 +339,13 @@ impl Overlay {
                 };
                 ui.add_space(12.0);
                 ui.label(RichText::new(format!(
-                    "Dein Claude-Chat über dem Spiel\n{chat}  einblenden, dann Wechsel zwischen Chat und Spiel\nUmschalt+{chat}  ausblenden\n\nSchnellfrage in diesem Fenster\n{quick}  öffnen und schließen\nUmschalt+{quick}  mit Screenshot\nEsc  zurück ins Spiel, die Antwort bleibt sichtbar"
+                    "Your Claude chat over the game\n{chat}  show, then switch between chat and game\nShift+{chat}  hide\n\nQuick question in this window\n{quick}  open and close\nShift+{quick}  with a screenshot\nEsc  back to the game, the answer stays visible"
                 )).color(MUTED).size(size));
             }
             for (i, m) in messages.iter().enumerate() {
                 ui.push_id(i, |ui| message(ui, m, size, true));
             }
-            if busy && !(answering && status == "schreibt") {
+            if busy && !(answering && status == "is writing") {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().size(14.0).color(ACCENT));
                     ui.label(RichText::new(status).color(MUTED).size(13.0));
@@ -368,7 +368,7 @@ impl Overlay {
                 message(ui, &m, size, false);
             }
         });
-        let hint = if busy && !(answering && status == "schreibt") { format!("Claude {status} ...") } else { format!("{hotkey}: antworten") };
+        let hint = if busy && !(answering && status == "is writing") { format!("Claude {status} ...") } else { format!("{hotkey}: reply") };
         ui.label(RichText::new(hint).color(MUTED).size(12.0));
     }
 
@@ -383,9 +383,9 @@ impl Overlay {
         let focused = ui.input(|i| i.focused);
         let large = focused || draft || n.error.is_some() || n.since.elapsed() < LARGE_FOR;
         let (color, state) = match (&n.sent, &n.ask) {
-            (Some(_), _) => (ACCENT, "Gesendet"),
-            (_, Ask::Done) => (ACCENT, "Claude ist fertig"),
-            _ => (WARN, "Claude hat eine Frage"),
+            (Some(_), _) => (ACCENT, "Sent"),
+            (_, Ask::Done) => (ACCENT, "Claude is done"),
+            _ => (WARN, "Claude has a question"),
         };
         egui::Frame::new()
             .fill(Color32::from_rgba_unmultiplied(15, 20, 32, 232))
@@ -406,7 +406,7 @@ impl Overlay {
                 });
                 if let Some((_, answer)) = &n.sent {
                     self.drafts.remove(&n.session);
-                    ui.add(egui::Label::new(RichText::new(format!("Du: {answer}")).size(14.0)).wrap());
+                    ui.add(egui::Label::new(RichText::new(format!("You: {answer}")).size(14.0)).wrap());
                 } else if large {
                     if !n.text.is_empty() {
                         ui.add(egui::Label::new(RichText::new(&n.text).size(14.0)).wrap());
@@ -440,7 +440,7 @@ impl Overlay {
                 });
             }
             let draft = self.drafts.entry(n.session.clone()).or_default();
-            let hint = if options.is_empty() { "Hier antworten, Enter sendet" } else { "Hier antworten oder Nummer, Enter sendet" };
+            let hint = if options.is_empty() { "Reply here, Enter sends" } else { "Reply here or type a number, Enter sends" };
             let line = ui.add(
                 egui::TextEdit::singleline(draft)
                     .id_salt(("answer", &n.session))
@@ -457,7 +457,7 @@ impl Overlay {
             }
         });
         if sending {
-            ui.label(RichText::new("sendet ...").color(MUTED).size(12.0));
+            ui.label(RichText::new("sending ...").color(MUTED).size(12.0));
         } else if let Some(e) = &n.error {
             ui.add(egui::Label::new(RichText::new(e).color(WARN).size(12.0)).wrap());
         }
@@ -583,7 +583,7 @@ fn message(ui: &mut egui::Ui, m: &Message, size: f32, interactive: bool) {
             egui::Frame::new().fill(Color32::from_rgba_unmultiplied(255, 255, 255, 18)).corner_radius(8.0).inner_margin(8.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if m.screenshot {
-                    ui.label(RichText::new("mit Screenshot").color(MUTED).size(11.0));
+                    ui.label(RichText::new("with screenshot").color(MUTED).size(11.0));
                 }
                 ui.add(egui::Label::new(RichText::new(&m.text).size(size)).wrap());
             });
@@ -592,7 +592,7 @@ fn message(ui: &mut egui::Ui, m: &Message, size: f32, interactive: bool) {
             ui.add(egui::Label::new(markdown::layout(&m.text, size, TEXT, ui.available_width())).wrap());
             if interactive {
                 ui.horizontal_wrapped(|ui| {
-                    if ui.add(egui::Button::new(RichText::new("Kopieren").color(MUTED).size(11.0)).frame(false)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("Copy").color(MUTED).size(11.0)).frame(false)).clicked() {
                         ui.ctx().copy_text(m.text.clone());
                     }
                     for (label, url) in markdown::links(&m.text).into_iter().take(4) {
@@ -667,11 +667,11 @@ mod tests {
 
     #[test]
     fn numbers_pick_an_answer() {
-        let o = ["Ja".to_string(), "Nein".to_string()];
-        assert_eq!(typed(" 2 ", &o), Some(Answer::Choice(1, "Nein".into())));
+        let o = ["Yes".to_string(), "No".to_string()];
+        assert_eq!(typed(" 2 ", &o), Some(Answer::Choice(1, "No".into())));
         assert_eq!(typed("3", &o), Some(Answer::Text("3".into())));
         assert_eq!(typed("0", &o), Some(Answer::Text("0".into())));
-        assert_eq!(typed("2 davon", &o), Some(Answer::Text("2 davon".into())));
+        assert_eq!(typed("2 of them", &o), Some(Answer::Text("2 of them".into())));
         assert_eq!(typed("  ", &o), None);
     }
 

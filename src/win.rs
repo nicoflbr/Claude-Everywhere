@@ -97,14 +97,14 @@ fn register(app: &App) {
             let _ = UnregisterHotKey(None, id);
             let _ = UnregisterHotKey(None, shift_id);
             let Some((mods, key)) = parse_hotkey(&name) else {
-                errors.push(format!("Tastenkürzel \"{name}\" ist ungültig."));
+                errors.push(format!("The hotkey \"{name}\" is not valid."));
                 continue;
             };
             if RegisterHotKey(None, id, mods | MOD_NOREPEAT, key).is_err() {
-                errors.push(format!("\"{name}\" ist schon belegt."));
+                errors.push(format!("\"{name}\" is already in use."));
             }
             if RegisterHotKey(None, shift_id, mods | MOD_SHIFT | MOD_NOREPEAT, key).is_err() {
-                errors.push(format!("\"Umschalt+{name}\" ist schon belegt."));
+                errors.push(format!("\"Shift+{name}\" is already in use."));
             }
         }
     }
@@ -346,7 +346,7 @@ pub fn screenshot(app: &App) -> Result<Shot, String> {
     let visible = app.mode() != Mode::Hidden;
     unsafe {
         let target = HWND(app.previous.load(Ordering::Relaxed) as _);
-        let m = monitor_rect(target).ok_or("Kein Bildschirm gefunden")?;
+        let m = monitor_rect(target).ok_or("No screen found")?;
         if visible {
             let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
             std::thread::sleep(std::time::Duration::from_millis(80));
@@ -385,18 +385,18 @@ unsafe fn capture(m: RECT) -> Result<image::RgbImage, String> {
         let _ = DeleteObject(bmp.into());
         let _ = DeleteDC(mem);
         ReleaseDC(None, screen);
-        copied.map_err(|e| format!("Screenshot fehlgeschlagen: {e}"))?;
+        copied.map_err(|e| format!("The screenshot failed: {e}"))?;
         if rows == 0 {
-            return Err("Screenshot fehlgeschlagen".into());
+            return Err("The screenshot failed".into());
         }
         let rgb = bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect();
-        image::RgbImage::from_raw(w as u32, h as u32, rgb).ok_or_else(|| "Screenshot fehlgeschlagen".into())
+        image::RgbImage::from_raw(w as u32, h as u32, rgb).ok_or_else(|| "The screenshot failed".into())
     }
 }
 
 fn encode(full: image::RgbImage) -> Result<Shot, String> {
     if full.as_raw().iter().all(|&b| b == 0) {
-        return Err("Der Screenshot ist schwarz. Das Spiel bitte auf randloses Fenster stellen.".into());
+        return Err("The screenshot is black. Please set the game to borderless window mode.".into());
     }
     // Large enough to read game text, small enough to send quickly.
     let shrink = |max: f32| {
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(parse_hotkey("Strg + Umschalt + Leertaste"), Some((MOD_CONTROL | MOD_SHIFT, VK_SPACE.0 as u32)));
         assert_eq!(parse_hotkey("F9"), Some((HOT_KEY_MODIFIERS(0), VK_F9.0 as u32)));
         assert_eq!(parse_hotkey("alt+c"), Some((MOD_ALT, b'C' as u32)));
-        for bad in ["", "Alt", "c", "Shift+c", "Alt+a+b", "Alt+quatsch"] {
+        for bad in ["", "Alt", "c", "Shift+c", "Alt+a+b", "Alt+nonsense"] {
             assert_eq!(parse_hotkey(bad), None, "{bad}");
         }
     }

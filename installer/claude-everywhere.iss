@@ -43,15 +43,11 @@ CloseApplications=no
 UsePreviousTasks=no
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-de.Autostart=Immer mitlaufen: unsichtbar mit Windows starten und melden, sobald Claude fertig ist oder fragt
 en.Autostart=Always run along: start hidden with Windows and report as soon as Claude is done or asks
-de.LaunchNow=Claude Everywhere jetzt starten
 en.LaunchNow=Start Claude Everywhere now
-de.AskData=Auch Einstellungen und Schnellfragen-Chats löschen?%n%nOrdner: %1%n(samt den Kopien dieser Chats bei Claude Code)%n%nMit Nein bleiben sie erhalten, etwa für eine spätere Neuinstallation. Deine Chats in der Claude-App bleiben in jedem Fall.
 en.AskData=Also delete the settings and quick question chats?%n%nFolder: %1%n(and the copies of these chats kept by Claude Code)%n%nChoose No to keep them, for example for a later reinstall. Your chats in the Claude app stay in any case.
 
 [Tasks]
