@@ -4,6 +4,7 @@
 mod chat_window;
 mod claude;
 mod markdown;
+mod reply;
 mod store;
 mod ui;
 mod watch;
@@ -42,6 +43,8 @@ pub struct State {
     pub hotkey_error: Option<String>,
     pub notice: Option<String>,
     pub notices: Vec<watch::Notice>,
+    /// An answer is on its way to the Claude app, which is in front for a moment.
+    pub sending: bool,
 }
 
 /// Shared by the window, the hotkey thread and the Claude threads.
@@ -55,7 +58,7 @@ pub struct App {
     pub game: AtomicIsize,
     pub last_chat: AtomicIsize,
     /// Place of the small overlay while it is moved away to show cards.
-    pub home: Mutex<Option<(i32, i32)>>,
+    pub home: Mutex<Option<[i32; 4]>>,
     pub attached: Mutex<Option<chat_window::Attached>>,
     pub hotkey_thread: AtomicU32,
     ctx: OnceLock<egui::Context>,
@@ -79,6 +82,7 @@ impl App {
                 hotkey_error: None,
                 notice: None,
             notices: Vec::new(),
+            sending: false,
             }),
             backend: claude::Backend::default(),
             hwnd: AtomicIsize::new(0),
@@ -113,7 +117,7 @@ fn main() -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Claude Everywhere")
         .with_inner_size(cfg.size)
-        .with_min_inner_size([320.0, 260.0])
+        .with_min_inner_size([320.0, 40.0])
         .with_decorations(false)
         .with_transparent(true)
         .with_has_shadow(false)

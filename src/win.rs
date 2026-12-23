@@ -120,7 +120,7 @@ pub fn hotkey_loop(app: Arc<App>, open_event: isize) {
         register(&app);
         let mut raised = std::time::Instant::now();
         loop {
-            let interval = if app.attached.lock().unwrap().is_some() { 150 } else { 1000 };
+            let interval = if app.attached.lock().unwrap().is_some() || app.mode() == Mode::Notice { 150 } else { 1000 };
             let woke = MsgWaitForMultipleObjects(Some(&[event]), false, interval, QS_ALLINPUT);
             // Once a second, to stay above games that also ask to be topmost.
             let raise_now = raised.elapsed().as_millis() >= 950;
@@ -211,8 +211,8 @@ pub fn open(app: &Arc<App>, with_screenshot: bool) {
                 None => {}
             }
         }
-        if let Some((x, y)) = app.home.lock().unwrap().take() {
-            let _ = SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if let Some([x, y, w, h]) = app.home.lock().unwrap().take() {
+            let _ = SetWindowPos(hwnd, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
         }
         let _ = ShowWindow(hwnd, SW_SHOW);
         raise(hwnd);
@@ -245,7 +245,13 @@ pub fn hide_painted(app: &App) {
 
 /// Back to the game: `Hidden` closes the overlay, `Reading` leaves the answer visible.
 pub fn close(app: &Arc<App>, mode: Mode) {
-    app.state.lock().unwrap().mode = mode;
+    let before = std::mem::replace(&mut app.state.lock().unwrap().mode, mode);
+    if before == Mode::Notice {
+        if overlay_in_front(app) {
+            chat_window::back_to_game(app);
+        }
+        return app.repaint();
+    }
     unsafe {
         let previous = HWND(app.previous.load(Ordering::Relaxed) as _);
         if GetForegroundWindow() == overlay(app) && IsWindow(Some(previous)).as_bool() {
@@ -263,7 +269,7 @@ pub fn show_notices(app: &Arc<App>) {
         if let Some(m) = monitor_rect(GetForegroundWindow())
             && GetWindowRect(hwnd, &mut r).is_ok()
         {
-            app.home.lock().unwrap().get_or_insert((r.left, r.top));
+            app.home.lock().unwrap().get_or_insert([r.left, r.top, r.right - r.left, r.bottom - r.top]);
             let x = (m.left + m.right - (r.right - r.left)) / 2;
             let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, m.top + 24, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -271,6 +277,28 @@ pub fn show_notices(app: &Arc<App>) {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
     raise(hwnd);
+    app.repaint();
+}
+
+/// The window is only as high as the cards, so that the game below them stays clickable.
+pub fn set_height(app: &App, height: i32) {
+    let hwnd = overlay(app);
+    let mut r = RECT::default();
+    unsafe {
+        if GetWindowRect(hwnd, &mut r).is_ok() && r.bottom - r.top != height {
+            let _ = SetWindowPos(hwnd, None, 0, 0, r.right - r.left, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
+pub fn overlay_in_front(app: &App) -> bool {
+    unsafe { GetForegroundWindow() == overlay(app) }
+}
+
+/// Puts the cursor into the answer line of the card.
+pub fn focus_card(app: &App) {
+    app.state.lock().unwrap().focus_input = true;
+    focus(overlay(app));
     app.repaint();
 }
 

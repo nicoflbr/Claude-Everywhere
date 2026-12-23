@@ -1,6 +1,6 @@
 //! Puts the window of the Claude desktop app, with the chat that is open in it, on top of the game:
 //! see-through, always on top, clickable at any time. Everything is undone when it is hidden.
-use crate::App;
+use crate::{App, Mode};
 use crate::win::{focus, monitor_rect};
 use std::sync::atomic::Ordering;
 use windows::Win32::Foundation::*;
@@ -84,6 +84,15 @@ fn is_attached(app: &App) -> Option<HWND> {
 /// Main hotkey: show the chat, then switch the keyboard between chat and game.
 pub fn toggle_focus(app: &App) {
     let front = unsafe { GetForegroundWindow() };
+    let card = {
+        let s = app.state.lock().unwrap();
+        s.mode == Mode::Notice && s.notices.iter().any(|n| n.can_answer())
+    };
+    // First the answer line of the card, from there the whole chat.
+    if card && !crate::win::overlay_in_front(app) && front.0 as isize != app.last_chat.load(Ordering::Relaxed) {
+        remember_game(app, front);
+        return crate::win::focus_card(app);
+    }
     match is_attached(app) {
         Some(chat) if chat == front => back_to_game(app),
         Some(chat) => {
@@ -110,7 +119,7 @@ fn remember_game(app: &App, front: HWND) {
     }
 }
 
-fn back_to_game(app: &App) {
+pub fn back_to_game(app: &App) {
     let game = handle(app.game.load(Ordering::Relaxed));
     if unsafe { IsWindow(Some(game)).as_bool() } {
         focus(game);
@@ -161,6 +170,24 @@ fn show(app: &App, with_focus: bool) {
     }
 }
 
+/// Lends the window of the Claude app for a moment. If the chat is not shown over the game anyway,
+/// it stays practically invisible meanwhile and is given back unchanged.
+pub fn with_window<T>(app: &App, work: impl FnOnce(HWND) -> Result<T, String>) -> Result<T, String> {
+    if let Some(hwnd) = is_attached(app) {
+        return work(hwnd);
+    }
+    let last = handle(app.last_chat.load(Ordering::Relaxed));
+    let all = find_all();
+    let hwnd = all.iter().find(|h| **h == last).or(all.first()).copied().ok_or("Die Claude-App ist nicht offen.")?;
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut r) }.map_err(|e| e.to_string())?;
+    let place = Some([r.left, r.top, r.right - r.left, r.bottom - r.top]).filter(on_screen).unwrap_or([0, 0, 1000, 800]);
+    let a = attach(hwnd, place, 1).map_err(|e| e.to_string())?;
+    let result = work(hwnd);
+    restore(&a);
+    result
+}
+
 /// Gives the window back exactly as it was, behind the game.
 pub fn hide(app: &App) {
     let Some(a) = app.attached.lock().unwrap().take() else { return };
@@ -180,10 +207,10 @@ pub fn hide(app: &App) {
 
 /// Regular upkeep: more solid while typing, more see-through while playing.
 pub fn tick(app: &App) {
+    remember_game(app, unsafe { GetForegroundWindow() });
     let Some(hwnd) = is_attached(app) else { return };
     let opacity = app.state.lock().unwrap().cfg.chat_opacity;
     let front = unsafe { GetForegroundWindow() };
-    remember_game(app, front);
     let wanted = alpha(if front == hwnd { opacity + 0.15 } else { opacity });
     if let Some(a) = app.attached.lock().unwrap().as_mut()
         && a.shown_alpha != wanted
