@@ -1,14 +1,153 @@
-# Claude Everywhere
+<h1 align="center">Claude Everywhere</h1>
 
-Brings the chat of the Claude desktop app on top of any borderless game: see-through, always on top, clickable. Unofficial Windows tool, not affiliated with Anthropic, written in Rust (eframe/egui).
+<p align="center"><b>Keep playing while Claude works. Answer without leaving the game.</b><br>
+A small overlay for Windows that tells you when a Claude desktop session is done or has a question, and lets you reply right on top of your game.</p>
 
-- `Alt+^` puts the cursor into the answer line of a card. Without a card, or pressed again, it shows the window of the Claude app with the open chat, then switches the keyboard between chat and game. `Alt+Shift+^` hides it and gives the window back unchanged.
-- While you play, a card at the top of the screen and a sound tell you when a chat is done or asks something. This only reads the files Claude Code writes itself (`~/.claude/sessions` for the status, `~/.claude/projects` for the text). `OVERLAY_CLAUDE_DIR` overrides the folder for tests.
-- Answer right in the card: click the line (or `Alt+^`), type, `Enter`. A number or a button picks an offered answer. The text is typed into the Claude app through UI Automation, only after checking that the right chat is open and still waits. Several questions at once, plans and permissions are answered in the chat itself.
-- `Ctrl+Alt+^` opens a small overlay for quick questions in a separate chat, with Shift it attaches a screenshot. `Esc` returns to the game and leaves the answer visible (click-through).
-- The quick overlay uses the installed Claude Code CLI with its own login (`claude auth login`). Claude only gets web search and web fetch, no file or command access.
-- No injection, no keyboard hook. Exclusive fullscreen is not supported, use borderless.
-- The CLI process ends after 5 idle minutes; the chat is resumed with the next question.
-- Data: `Documents\Claude-Everywhere` (`config.json`, `chats\`). `OVERLAY_DATA_DIR` overrides it for tests.
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Windows%2011-0078D6" alt="Windows 11">
+  <img src="https://img.shields.io/badge/built%20with-Rust-B7410E" alt="Built with Rust">
+  <img src="https://img.shields.io/badge/status-early%20version-orange" alt="Early version">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nicoflbr/claude-everywhere" alt="MIT license"></a>
+</p>
 
-Build: `cargo build --release`. Start hidden: `claude-everywhere.exe --background`.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#hotkeys">Hotkeys</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#privacy">Privacy</a>
+</p>
+
+<p align="center"><img src="docs/images/cards.png" alt="Two cards: Claude has a question, with a line to type the answer, and Claude is done" width="532"></p>
+
+<p align="center"><sub>Cards as they appear at the top of the screen, with demo data. The interface is in German.</sub></p>
+
+> [!NOTE]
+> Early version. It was tested with the real Claude app on top of a borderless fullscreen test window, not yet in actual games.
+
+## Features
+
+- **Know when Claude needs you.** A card and a quiet sound appear when a session is done or asks something. The game keeps the keyboard.
+- **Answer like in a game chat.** Click the line in the card, type, press Enter, and you are back in the game. Offered answers can be picked with a button or their number.
+- **The whole chat over the game.** One hotkey brings the real window of the Claude app to the front: see-through, always on top, clickable. Hiding it gives the window back with its old size, place and opacity.
+- **Quick questions.** A separate small window for a question in between, with a screenshot of the game if you like. The answer stays readable while you play and lets clicks through.
+- **Light on the game.** One native program, no browser engine of its own. The process for quick questions ends after 5 idle minutes.
+
+## Quick start
+
+There is no ready-made download yet, so build it once:
+
+1. Install [Rust](https://rustup.rs) (current stable version).
+2. Build and start:
+
+   ```powershell
+   git clone https://github.com/nicoflbr/claude-everywhere.git
+   cd claude-everywhere
+   cargo build --release
+   .\target\release\claude-everywhere.exe
+   ```
+
+3. Set your game to **borderless** or **windowed** mode, start a session in the Claude app and play.
+
+On a normal start the quick question window opens; its options (*Optionen*) hold hotkeys, opacity, model, font size, sound, start with Windows and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
+
+**Requirements**
+
+- Windows 11 (developed and tested there)
+- The [Claude desktop app](https://claude.com/download) with sessions in its **Code** tab
+- For quick questions only: [Claude Code](https://code.claude.com/docs) on the command line, signed in with `claude auth login`
+
+## Hotkeys
+
+The defaults suit a German keyboard, where `^` is the key left of `1`. Both can be changed in the options.
+
+| Keys | Action |
+|---|---|
+| `Alt` + `^` | With a card: into its answer line. Otherwise, or pressed again: show the chat, then switch between chat and game |
+| `Alt` + `Shift` + `^` | Hide the chat or dismiss the cards |
+| `Ctrl` + `Alt` + `^` | Quick question |
+| `Ctrl` + `Alt` + `Shift` + `^` | Quick question with a screenshot |
+| `Enter` / `Esc` | Send / back to the game without sending |
+
+A finished session is shown for 12 seconds. A question stays as a small line until you answer or dismiss it, or open the chat.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Files of Claude Code<br>(~/.claude, read only)"] -->|status and last message| B[Claude Everywhere]
+    B --> C[Card over the game]
+    C -->|your answer| D{Right chat open<br>and still waiting?}
+    D -->|yes| E[Typed into the Claude app]
+    D -->|no| F[Nothing is sent,<br>the card says why]
+    B -->|hotkey| G[Window of the Claude app<br>over the game]
+```
+
+- **Status:** once a second the program reads the session files that Claude Code writes itself. No hooks, no changed settings.
+- **Answers** are entered into the window of the Claude app through Windows UI Automation. Before Enter is pressed, the program checks the id of the open chat, that it still waits, and that the text arrived completely. A draft of yours in the chat is never overwritten.
+- **Only in the chat itself:** several questions at once, plans and permission requests. Sessions in a terminal get a card, but no answer line.
+
+> [!IMPORTANT]
+> The session files and the inner structure of the Claude app are not documented interfaces. An update of the app can break the cards or the answer line until this project is adapted.
+
+## FAQ
+
+<details>
+<summary><b>Can I get banned for using it?</b></summary>
+<br>
+The program does not touch the game: no injection, no access to its memory or files, no keyboard hook, no input sent to it. It uses ordinary windows and registered hotkeys, and types only into the Claude app. No anti-cheat vendor has reviewed or approved it, so use it at your own judgement.
+</details>
+
+<details>
+<summary><b>I see nothing over my game.</b></summary>
+<br>
+Set the game to <b>borderless</b> or <b>windowed</b>. Nothing can be shown over exclusive fullscreen without hooking into the game, which this program deliberately does not do.
+</details>
+
+<details>
+<summary><b>The hotkeys do nothing in one particular game.</b></summary>
+<br>
+If the game runs as administrator, Windows may keep keys and focus from normal programs. If another program already uses the same keys, choose others in the options.
+</details>
+
+<details>
+<summary><b>The hotkey shows a different chat than the card.</b></summary>
+<br>
+The hotkey shows whatever is open in the Claude app; pick the right chat in its sidebar. An answer typed into a card always goes to the chat named there, or is not sent.
+</details>
+
+## Privacy
+
+- No telemetry, no server of its own, no account.
+- Status and messages of your sessions are read on your PC and only shown there. Answers go into the Claude app.
+- Quick questions go to Anthropic through your own Claude Code sign-in, together with the title of the fullscreen window and, if you attached one, a screenshot of the whole monitor. Claude can search and read the web there, but has no access to files or commands.
+- Settings and quick chats are plain JSON files in `Documents\Claude-Everywhere`. Delete the folder to remove them.
+
+## Development
+
+```powershell
+cargo test
+```
+
+| File | Content |
+|---|---|
+| `src/watch.rs` | Reads the session status, decides about cards |
+| `src/reply.rs` | Delivers an answer to the right chat |
+| `src/chat_window.rs` | Borrows the window of the Claude app and gives it back |
+| `src/win.rs` | Hotkeys, focus, screenshot, start with Windows |
+| `src/ui.rs`, `src/markdown.rs` | Cards and quick question window (egui) |
+| `src/claude.rs` | Quick questions through the Claude Code CLI |
+| `src/store.rs` | Settings and saved chats |
+
+For tests, `OVERLAY_DATA_DIR` and `OVERLAY_CLAUDE_DIR` replace the data folder and `~/.claude`.
+
+Bug reports and pull requests are welcome in the [issues](https://github.com/nicoflbr/claude-everywhere/issues).
+
+## Legal
+
+Unofficial project, not affiliated with or endorsed by Anthropic. Claude is a trademark of Anthropic.
+
+## License
+
+[MIT](LICENSE)
