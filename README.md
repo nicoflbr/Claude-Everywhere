@@ -30,7 +30,7 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 <p align="center"><sub>Cards as they appear at the top of the screen, with demo data.</sub></p>
 
 > [!NOTE]
-> Early version. It was tested with the real Claude app on top of a borderless fullscreen test window, not yet in actual games.
+> Early version. Cards and sound are confirmed in League of Legends (borderless). Answering from the card and showing the chat were tested with the real Claude app over a borderless fullscreen test window. Other games are untested so far, [reports](https://github.com/nicoflbr/Claude-Everywhere/issues) are welcome.
 
 ## Features
 
