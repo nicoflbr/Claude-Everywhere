@@ -4087,7 +4087,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 --------------------------------------------------------------------------------
 MIT License (MIT)
 Used by:
-  - claude-everywhere 0.2.0 (https://github.com/nicoflbr/claude-everywhere)
+  - claude-everywhere 0.2.0 (https://github.com/nicoflbr/Claude-Everywhere)
 
 MIT License
 

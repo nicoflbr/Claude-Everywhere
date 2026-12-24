@@ -4,7 +4,7 @@ version = "0.3.0"
 edition = "2024"
 description = "Chat with Claude in an overlay on top of any borderless game."
 license = "MIT"
-repository = "https://github.com/nicoflbr/claude-everywhere"
+repository = "https://github.com/nicoflbr/Claude-Everywhere"
 
 [dependencies]
 base64 = "0.23.1"

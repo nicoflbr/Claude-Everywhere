@@ -9,11 +9,11 @@
 A small overlay for Windows that tells you when a Claude desktop session is done or has a question, and lets you reply right on top of your game.</p>
 
 <p align="center">
-  <a href="https://github.com/nicoflbr/claude-everywhere/releases/latest"><img src="https://img.shields.io/github/v/release/nicoflbr/claude-everywhere?label=download&color=2ea043&cacheSeconds=3600" alt="Latest release"></a>
+  <a href="https://github.com/nicoflbr/Claude-Everywhere/releases/latest"><img src="https://img.shields.io/github/v/release/nicoflbr/Claude-Everywhere?label=download&color=2ea043&cacheSeconds=3600" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2011-0078D6" alt="Windows 11">
   <img src="https://img.shields.io/badge/built%20with-Rust-B7410E" alt="Built with Rust">
   <img src="https://img.shields.io/badge/status-early%20version-orange" alt="Early version">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/nicoflbr/claude-everywhere" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nicoflbr/Claude-Everywhere" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 
 ## Quick start
 
-1. **Download** `claude-everywhere-<version>-setup.exe` from the [latest release](https://github.com/nicoflbr/claude-everywhere/releases/latest) and run it. No admin rights needed.<br>
+1. **Download** `claude-everywhere-<version>-setup.exe` from the [latest release](https://github.com/nicoflbr/Claude-Everywhere/releases/latest) and run it. No admin rights needed.<br>
    Windows may show *Windows protected your PC* because the installer is not code-signed: click **More info**, then **Run anyway**.
 2. **Keep "Always run along" ticked.** The program then starts hidden with Windows and is there whenever you use the Claude app. While idle it uses practically no processor time.
 3. **Set your game to borderless or windowed mode**, start a session in the Claude app and play.
@@ -149,7 +149,7 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1   # installer, zip 
 
 For tests, `OVERLAY_DATA_DIR` and `OVERLAY_CLAUDE_DIR` replace the data folder and `~/.claude`.
 
-Bug reports and pull requests are welcome in the [issues](https://github.com/nicoflbr/claude-everywhere/issues).
+Bug reports and pull requests are welcome in the [issues](https://github.com/nicoflbr/Claude-Everywhere/issues).
 
 ## Legal
 
