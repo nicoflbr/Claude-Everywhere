@@ -339,7 +339,7 @@ impl Overlay {
                 };
                 ui.add_space(12.0);
                 ui.label(RichText::new(format!(
-                    "Your Claude chat over the game\n{chat}  show, then switch between chat and game\nShift+{chat}  hide\n\nQuick question in this window\n{quick}  open and close\nShift+{quick}  with a screenshot\nEsc  back to the game, the answer stays visible"
+                    "Your Claude chat over the game\n{chat}  show, then switch between chat and game\nShift+{chat}  hide, or click the × next to it\n\nQuick question in this window\n{quick}  open and close\nShift+{quick}  with a screenshot\nEsc  back to the game, the answer stays visible"
                 )).color(MUTED).size(size));
             }
             for (i, m) in messages.iter().enumerate() {

@@ -1,6 +1,6 @@
 //! Everything that talks to Windows: global hotkeys, window modes, screenshots, autostart.
 //! No injection into games and no keyboard hook, only documented window functions.
-use crate::{App, Mode, chat_window};
+use crate::{App, Mode, chat_window, hide_button};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use windows::Win32::Foundation::*;
@@ -118,6 +118,8 @@ pub fn hotkey_loop(app: Arc<App>, open_event: isize) {
     unsafe {
         app.hotkey_thread.store(GetCurrentThreadId(), Ordering::Relaxed);
         register(&app);
+        // Without the button there are still the hotkeys.
+        let mut button = hide_button::Button::new().ok();
         let mut raised = std::time::Instant::now();
         loop {
             let interval = if app.attached.lock().unwrap().is_some() || app.mode() == Mode::Notice { 150 } else { 1000 };
@@ -137,6 +139,7 @@ pub fn hotkey_loop(app: Arc<App>, open_event: isize) {
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 match (msg.message, msg.wParam.0 as i32) {
                     (MSG_REGISTER, _) => register(&app),
+                    (hide_button::MSG_HIDE, _) => chat_window::hide(&app),
                     (WM_HOTKEY, HK_CHAT) => chat_window::toggle_focus(&app),
                     (WM_HOTKEY, HK_CHAT_HIDE) => chat_window::toggle_visible(&app),
                     (WM_HOTKEY, HK_TOGGLE) => {
@@ -147,8 +150,14 @@ pub fn hotkey_loop(app: Arc<App>, open_event: isize) {
                         }
                     }
                     (WM_HOTKEY, HK_SCREENSHOT) => open(&app, true),
-                    _ => {}
+                    _ => {
+                        DispatchMessageW(&msg);
+                    }
                 }
+            }
+            // After the messages, so that it comes and goes together with the chat.
+            if let Some(b) = &mut button {
+                b.update(&app, raise_now);
             }
         }
     }

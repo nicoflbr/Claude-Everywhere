@@ -81,6 +81,13 @@ fn is_attached(app: &App) -> Option<HWND> {
     None
 }
 
+/// The chat over the game and its place, unless it is minimized.
+pub fn shown_rect(app: &App) -> Option<(HWND, RECT)> {
+    let hwnd = is_attached(app)?;
+    let mut r = RECT::default();
+    unsafe { !IsIconic(hwnd).as_bool() && GetWindowRect(hwnd, &mut r).is_ok() }.then_some((hwnd, r))
+}
+
 /// Main hotkey: show the chat, then switch the keyboard between chat and game.
 pub fn toggle_focus(app: &App) {
     let front = unsafe { GetForegroundWindow() };

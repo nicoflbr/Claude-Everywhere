@@ -3,6 +3,7 @@
 
 mod chat_window;
 mod claude;
+mod hide_button;
 mod markdown;
 mod reply;
 mod store;

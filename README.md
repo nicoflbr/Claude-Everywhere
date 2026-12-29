@@ -66,7 +66,7 @@ The defaults suit a German keyboard, where `^` is the key left of `1`. Both can 
 | Keys | Action |
 |---|---|
 | `Alt` + `^` | With a card: into its answer line. Otherwise, or pressed again: show the chat, then switch between chat and game |
-| `Alt` + `Shift` + `^` | Hide the chat or dismiss the cards |
+| `Alt` + `Shift` + `^` | Hide the chat or dismiss the cards. The small × next to the chat hides it too |
 | `Ctrl` + `Alt` + `^` | Quick question |
 | `Ctrl` + `Alt` + `Shift` + `^` | Quick question with a screenshot |
 | `Enter` / `Esc` | Send / back to the game without sending |
