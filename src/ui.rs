@@ -3,7 +3,7 @@ use crate::markdown;
 use crate::store::{Chat, Message, Role};
 use crate::reply::{self, Answer};
 use crate::watch::{Ask, LARGE_FOR, Notice, SENT_FOR};
-use crate::{App, Mode, chat_window, claude, win};
+use crate::{App, Mode, chat_window, claude, update, win};
 use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Key, Layout, Modifiers, RichText, Sense, vec2};
 use std::sync::Arc;
 
@@ -243,11 +243,66 @@ impl Overlay {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button("Quit").clicked() {
                     self.remember_window(ui.ctx());
+                    self.app.updates.quit.store(true, std::sync::atomic::Ordering::Relaxed);
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
         });
+        ui.horizontal(|ui| {
+            let (label, hint) = if self.app.updates.installed {
+                ("Update automatically", "Asks GitHub for new versions every few hours. They are installed when you quit or at the next start with Windows, never while you play")
+            } else {
+                ("Tell me about new versions", "Asks GitHub every few hours. The portable version is updated by hand")
+            };
+            let mut auto = self.app.state.lock().unwrap().cfg.auto_update;
+            if ui.checkbox(&mut auto, label).on_hover_text(hint).changed() {
+                let mut s = self.app.state.lock().unwrap();
+                s.cfg.auto_update = auto;
+                s.cfg.save();
+                drop(s);
+                if auto {
+                    update::check(&self.app);
+                }
+            }
+            let busy = self.app.updates.view().busy;
+            if ui.add_enabled(!busy, egui::Button::new("Check for updates")).clicked() {
+                update::check(&self.app);
+            }
+        });
+        if let Some(m) = self.app.updates.view().message {
+            ui.add(egui::Label::new(RichText::new(m).color(MUTED).size(13.0)).wrap());
+        }
         ui.separator();
+    }
+
+    /// Only in the window that the user opened, never as a card over the game.
+    fn new_version(&mut self, ui: &mut egui::Ui) {
+        let v = self.app.updates.view();
+        let Some(found) = v.found else { return };
+        let auto = self.app.state.lock().unwrap().cfg.auto_update;
+        let version = update::name(found.version);
+        let text = if v.failed {
+            format!("Version {version} could not be installed automatically.")
+        } else if v.ready && auto {
+            format!("Version {version} will be installed when you quit or at the next start with Windows.")
+        } else {
+            format!("Version {version} is available.")
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(text).color(ACCENT).size(13.0));
+            if self.app.updates.installed && found.setup.is_some() {
+                let button = egui::Button::new(RichText::new("Update now").size(13.0));
+                if ui.add_enabled(!v.busy, button).on_hover_text("Ends the program, installs the update and starts it again hidden").clicked() {
+                    self.remember_window(ui.ctx());
+                    update::now(&self.app);
+                }
+            }
+            ui.hyperlink_to(RichText::new("Download page").size(13.0).color(markdown::LINK), update::PAGE).on_hover_text(update::PAGE);
+        });
+        // With closed options, their line about the progress is not visible.
+        if !self.settings && let Some(m) = v.message {
+            ui.add(egui::Label::new(RichText::new(m).color(MUTED).size(13.0)).wrap());
+        }
     }
 
     fn input_row(&mut self, ui: &mut egui::Ui) {
@@ -317,6 +372,7 @@ impl Overlay {
         if self.settings {
             self.options(ui);
         }
+        self.new_version(ui);
         let (messages, busy, answering, status, size, notes) = {
             let s = self.app.state.lock().unwrap();
             let notes: Vec<String> = s.hotkey_error.iter().chain(&s.notice).cloned().collect();
@@ -673,6 +729,32 @@ mod tests {
         assert_eq!(typed("0", &o), Some(Answer::Text("0".into())));
         assert_eq!(typed("2 of them", &o), Some(Answer::Text("2 of them".into())));
         assert_eq!(typed("  ", &o), None);
+    }
+
+    #[test]
+    fn new_version_only_with_a_button_if_installed() {
+        let texts = |installed: bool, view: update::View| {
+            let mut app = App::new(Default::default(), Chat::default());
+            app.updates.installed = installed;
+            app.updates.show(view);
+            let ctx = egui::Context::default();
+            setup(&ctx);
+            let mut o = Overlay::new(Arc::new(app), false);
+            let mut output = ctx.run_ui(Default::default(), |ui| o.active(ui));
+            output.textures_delta.clear();
+            let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+                egui::Shape::Text(t) => t.galley.text().to_string(),
+                _ => String::new(),
+            };
+            output.shapes.iter().map(text).collect::<Vec<_>>().join("|")
+        };
+        assert!(!texts(true, Default::default()).contains("Download page"));
+        let setup = Some(("https://github.com/x".to_string(), "0".repeat(64)));
+        let view = update::View { found: Some(update::Found { version: [9, 1, 0], setup }), ..Default::default() };
+        let t = texts(true, view.clone());
+        assert!(t.contains("Version 9.1.0 is available") && t.contains("Update now"), "{t}");
+        let t = texts(false, view);
+        assert!(t.contains("Version 9.1.0 is available") && t.contains("Download page") && !t.contains("Update now"), "{t}");
     }
 
     #[test]

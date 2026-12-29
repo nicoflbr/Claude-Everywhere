@@ -425,6 +425,16 @@ pub fn date_time() -> String {
     format!("{:04}-{:02}-{:02} {:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute)
 }
 
+/// Ends the program like a click on Quit, also while its window is hidden.
+pub fn request_close(app: &App) {
+    let _ = unsafe { PostMessageW(Some(overlay(app)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+}
+
+/// Windows is signing out or turning off.
+pub fn shutting_down() -> bool {
+    unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+}
+
 /// Asks a running instance to quit, so that it gives a borrowed Claude window back first.
 /// If it does not react, it is ended and the window is repaired from here.
 pub fn quit_running() {

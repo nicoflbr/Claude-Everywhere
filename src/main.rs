@@ -8,6 +8,7 @@ mod markdown;
 mod reply;
 mod store;
 mod ui;
+mod update;
 mod watch;
 mod win;
 
@@ -62,6 +63,7 @@ pub struct App {
     pub home: Mutex<Option<[i32; 4]>>,
     pub attached: Mutex<Option<chat_window::Attached>>,
     pub hotkey_thread: AtomicU32,
+    pub updates: update::Updater,
     ctx: OnceLock<egui::Context>,
 }
 
@@ -93,6 +95,7 @@ impl App {
             home: Mutex::new(None),
             attached: Mutex::new(None),
             hotkey_thread: AtomicU32::new(0),
+            updates: update::Updater::default(),
             ctx: OnceLock::new(),
         }
     }
@@ -141,7 +144,12 @@ fn main() -> eframe::Result {
     if let Some(pos) = cfg.pos {
         viewport = viewport.with_position(pos);
     }
+    let auto_update = cfg.auto_update;
     let app = Arc::new(App::new(cfg, store::Chat::load_latest()));
+    // Right after signing in nobody is interrupted.
+    if background && app.updates.at_start(auto_update) {
+        return Ok(());
+    }
 
     let shared = app.clone();
     let result = eframe::run_native(
@@ -161,10 +169,14 @@ fn main() -> eframe::Result {
             std::thread::spawn(move || claude::idle_loop(a));
             let a = shared.clone();
             std::thread::spawn(move || watch::run(a));
+            let a = shared.clone();
+            std::thread::spawn(move || update::run(a));
             Ok(Box::new(ui::Overlay::new(shared, !background)))
         }),
     );
     chat_window::hide(&app);
     claude::shutdown(&app);
+    let auto_update = app.state.lock().unwrap().cfg.auto_update;
+    app.updates.at_exit(auto_update);
     result
 }

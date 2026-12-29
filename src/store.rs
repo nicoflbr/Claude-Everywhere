@@ -11,6 +11,14 @@ pub fn data_dir() -> PathBuf {
     home.join("Documents").join("Claude-Everywhere")
 }
 
+/// For files that can be loaded again. Not in the documents, which are often synchronized.
+pub fn cache_dir() -> PathBuf {
+    match std::env::var_os("LOCALAPPDATA") {
+        Some(dir) if std::env::var_os("OVERLAY_DATA_DIR").is_none() => PathBuf::from(dir).join("Claude-Everywhere"),
+        _ => data_dir(),
+    }
+}
+
 /// Removes settings and quick chats, also the copies Claude Code keeps of these chats.
 /// Files of others in the folder stay.
 pub fn remove_data() {
@@ -52,6 +60,8 @@ pub struct Config {
     pub size: [f32; 2],
     /// Path of claude.exe; empty means search the usual places.
     pub claude_path: String,
+    /// Looks for new versions on GitHub and installs them by itself.
+    pub auto_update: bool,
 }
 
 impl Default for Config {
@@ -69,6 +79,7 @@ impl Default for Config {
             pos: None,
             size: [460.0, 560.0],
             claude_path: String::new(),
+            auto_update: false,
         }
     }
 }
@@ -141,26 +152,28 @@ impl Chat {
     }
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
 /// Writes through a temporary file, so a crash never leaves a half-written one.
-fn write_json<T: Serialize>(path: &Path, value: &T) {
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> bool {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let tmp = path.with_extension("tmp");
-    if let Ok(json) = serde_json::to_vec_pretty(value)
-        && std::fs::write(&tmp, json).is_ok()
-    {
-        let _ = std::fs::rename(&tmp, path);
-    }
+    serde_json::to_vec_pretty(value).is_ok_and(|json| std::fs::write(&tmp, json).is_ok()) && std::fs::rename(&tmp, path).is_ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updates_are_off_until_the_user_wants_them() {
+        let old: Config = serde_json::from_str(r#"{ "model": "opus" }"#).unwrap();
+        assert!(!old.auto_update && !Config::default().auto_update);
+    }
 
     #[test]
     fn remove_data_leaves_other_files() {

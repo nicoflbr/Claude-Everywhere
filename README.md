@@ -47,11 +47,18 @@ A small overlay for Windows that tells you when a Claude desktop session is done
 2. **Keep "Always run along" ticked.** The program then starts hidden with Windows and is there whenever you use the Claude app. While idle it uses practically no processor time.
 3. **Set your game to borderless or windowed mode**, start a session in the Claude app and play.
 
-**Update:** run the setup of the new version, settings stay. **Uninstall:** Windows Settings, *Apps*, *Claude Everywhere*. It removes the program, its start entry and shortcuts, and asks whether to delete your settings and quick chats too. Your chats in the Claude app are never touched.
+**Update:** tick *Update automatically* in the options, click *Check for updates* there, or run the setup of the new version. Settings stay.
+
+- Automatic updates are off until you switch them on. They are installed when you click *Quit* or at the next start with Windows, never while you play.
+- A new version is only mentioned in the quick question window, never over the game. *Update now* there installs it at once and starts the program again hidden.
+- An update is only used if it matches the SHA-256 checksum that GitHub publishes for it.
+- The portable version only tells you and links to the download.
+
+**Uninstall:** Windows Settings, *Apps*, *Claude Everywhere*. It removes the program, its start entry and shortcuts, and asks whether to delete your settings and quick chats too. Your chats in the Claude app are never touched.
 
 Every release also has a portable zip without installer.
 
-On a normal start the quick question window opens; its *Options* hold hotkeys, opacity, model, font size, sound, start with Windows and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
+On a normal start the quick question window opens; its *Options* hold hotkeys, opacity, model, font size, sound, start with Windows, updates and quit. Add `--background` to start hidden. Starting the program again opens that window of the running one.
 
 **Requirements**
 
@@ -121,6 +128,7 @@ The hotkey shows whatever is open in the Claude app; pick the right chat in its 
 ## Privacy
 
 - No telemetry, no server of its own, no account.
+- Updates: only if you switch them on or click *Check for updates*, the program asks GitHub for the latest release and loads the setup from there. GitHub sees your IP address and the program name, nothing else is sent.
 - Status and messages of your sessions are read on your PC and only shown there. Answers go into the Claude app.
 - Quick questions go to Anthropic through your own Claude Code sign-in, together with the title of the fullscreen window and, if you attached one, a screenshot of the whole monitor. Claude can search and read the web there, but has no access to files or commands.
 - Settings and quick chats are plain JSON files in `Documents\Claude-Everywhere`. Claude Code keeps its own copy of the quick chats; the uninstaller offers to delete both.
@@ -143,9 +151,12 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1   # installer, zip 
 | `src/win.rs` | Hotkeys, focus, screenshot, start with Windows |
 | `src/ui.rs`, `src/markdown.rs` | Cards and quick question window (egui) |
 | `src/claude.rs` | Quick questions through the Claude Code CLI |
+| `src/update.rs` | New versions: check, download, start of the setup |
 | `src/store.rs` | Settings and saved chats |
 | `installer/` | Setup, uninstaller and release files |
 | `assets/logo.py` | Draws the logo: a speech bubble with two carets as eyes, like the hotkey `Alt` + `^`. Amber asks, mint is done |
+
+Changes are listed in the [changelog](CHANGELOG.md). `cargo test real_release -- --ignored` checks the update against the real release on GitHub.
 
 For tests, `OVERLAY_DATA_DIR` and `OVERLAY_CLAUDE_DIR` replace the data folder and `~/.claude`.
 

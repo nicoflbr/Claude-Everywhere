@@ -72,11 +72,21 @@ Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "ClaudeEverywhere
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchNow}"; Flags: postinstall nowait skipifsilent
-Filename: "{app}\{#AppExe}"; Parameters: "--background"; Flags: nowait skipifnotsilent
+Filename: "{app}\{#AppExe}"; Parameters: "--background"; Flags: nowait skipifnotsilent; Check: StartAgain
+
+[UninstallDelete]
+; Loaded updates
+Type: filesandordirs; Name: "{localappdata}\Claude-Everywhere\updates"
+Type: dirifempty; Name: "{localappdata}\Claude-Everywhere"
 
 [Code]
+function OpenProcess(Access: Cardinal; Inherit: Boolean; Id: Cardinal): THandle; external 'OpenProcess@kernel32.dll stdcall';
+function OpenEvent(Access: Cardinal; Inherit: Boolean; Name: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: Cardinal): Cardinal; external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean; external 'CloseHandle@kernel32.dll stdcall';
+
 var
-  Wanted: Boolean;
+  Wanted, WasRunning, Installed: Boolean;
 
 { On for a new installation; an update keeps what the user chose last. }
 function InitializeSetup(): Boolean;
@@ -91,18 +101,62 @@ begin
   Result := Wanted;
 end;
 
+{ The program holds this event as long as it runs. }
+function IsRunning(): Boolean;
+var
+  Handle: THandle;
+begin
+  Handle := OpenEvent($00100000, False, 'Local\ClaudeEverywhereOpen');
+  Result := Handle <> 0;
+  if Result then
+    CloseHandle(Handle);
+end;
+
+{ An update starts the setup while the program is about to end. }
+procedure WaitForProgram();
+var
+  Handle: THandle;
+begin
+  Handle := OpenProcess($00100000, False, StrToIntDef(ExpandConstant('{param:WAITPID|0}'), 0));
+  if Handle <> 0 then begin
+    WaitForSingleObject(Handle, 30000);
+    CloseHandle(Handle);
+  end;
+end;
+
+{ After a silent installation. Not if the user had quit the program, unless it was started again meanwhile. }
+function StartAgain(): Boolean;
+begin
+  Result := WasRunning or (ExpandConstant('{param:RELAUNCH|1}') <> '0');
+end;
+
+{ An update that did not work must not leave the user without the program. }
+procedure DeinitializeSetup();
+var
+  Code: Integer;
+  Exe: String;
+begin
+  Exe := ExpandConstant('{autopf}\Claude Everywhere\{#AppExe}');
+  if not Installed and WizardSilent() and (WasRunning or (ExpandConstant('{param:RELAUNCH|0}') = '1')) and FileExists(Exe) and not IsRunning() then
+    Exec(Exe, '--background', '', SW_HIDE, ewNoWait, Code);
+end;
+
 { The new program ends a running copy cleanly: a borrowed Claude window goes back first. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
   Result := '';
+  WaitForProgram();
+  WasRunning := IsRunning();
   ExtractTemporaryFile('{#AppExe}');
   Exec(ExpandConstant('{tmp}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then
+    Installed := True;
   if (CurStep = ssPostInstall) and not WizardIsTaskSelected('autostart') and not WizardIsTaskSelected('autostartoff') then
     RegDeleteValue(HKCU, '{#RunKey}', 'ClaudeEverywhere');
 end;
